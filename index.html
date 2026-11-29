@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.openai.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self';"
+  />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>《鏢行天下》圖文讀解練功與故宮走鏢試煉</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ==================== 頂部純淨學生端導覽列 ==================== -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div class="brand-seal" aria-hidden="true">鏢</div>
+      <div class="brand-text">
+        <h1 class="brand-title">《鏢行天下》</h1>
+        <span class="brand-subtitle">圖文讀解練功與故宮走鏢試煉</span>
+      </div>
+    </div>
+
+    <nav class="stage-stepper" aria-label="試煉進度">
+      <button
+        type="button"
+        class="stage-step active"
+        id="stageStepCheckin"
+        data-stage="checkin"
+        aria-current="step"
+      >
+        <span class="step-label">① 鏢局報到</span>
+      </button>
+      <span class="stage-connector" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="stage-step"
+        id="stageStepNovice"
+        data-stage="novice"
+      >
+        <span class="step-label">② 見習練功坊</span>
+        <span class="step-badge" id="stageBadgeNovice">0/40</span>
+      </button>
+      <span class="stage-connector" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="stage-step"
+        id="stageStepMission"
+        data-stage="mission"
+      >
+        <span class="step-label">③ 正式走鏢試煉</span>
+        <span class="step-badge" id="stageBadgeMission"></span>
+      </button>
+    </nav>
+
+    <div class="top-controls">
+      <span class="user-pill" id="userStatusPill">尚未報到</span>
+      <button type="button" class="btn-researcher-gear" id="btnOpenResearcherDialog">⚙ 研究員設定</button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- ==================== 階段 ①：鏢局報到 ==================== -->
+    <section id="viewCheckin" class="stage-view" aria-labelledby="checkinHeading">
+      <div class="checkin-wrapper">
+        <div class="checkin-card">
+          <div class="checkin-crest" aria-hidden="true">鏢</div>
+          <h2 id="checkinHeading" class="checkin-title">龍門鏢局・見習生報到冊</h2>
+          <p class="checkin-intro">
+            歡迎來到《鏢行天下》圖文讀解與故宮試煉！請先寫下你的班級、座號與鏢師代號，領取名牌後即可進入見習練功坊，挑戰四大圖表練功館。
+          </p>
+
+          <form id="checkinForm" class="checkin-form">
+            <div class="form-group">
+              <label for="inputClass">班級</label>
+              <span id="hintInputClass" class="field-hint">請輸入三位數班級代碼，例如：701</span>
+              <input
+                type="text"
+                id="inputClass"
+                name="className"
+                class="form-control"
+                required
+                maxlength="20"
+                placeholder="例如：701"
+                aria-describedby="hintInputClass"
+                aria-invalid="false"
+                data-error="errInputClass"
+              />
+              <div id="errInputClass" class="error-msg">
+                <span role="img" aria-label="錯誤">⚠</span> 請填寫你的班級（例如 701）。
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="inputSeat">座號</label>
+              <span id="hintInputSeat" class="field-hint">請輸入數字座號，例如：01</span>
+              <input
+                type="text"
+                id="inputSeat"
+                name="seatNo"
+                class="form-control"
+                required
+                maxlength="10"
+                inputmode="numeric"
+                placeholder="例如：01"
+                aria-describedby="hintInputSeat"
+                aria-invalid="false"
+                data-error="errInputSeat"
+              />
+              <div id="errInputSeat" class="error-msg">
+                <span role="img" aria-label="錯誤">⚠</span> 請填寫你的座號（例如 01）。
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="inputName">姓名／鏢師代號</label>
+              <span id="hintInputName" class="field-hint">填寫本名或慣用的鏢師名號</span>
+              <input
+                type="text"
+                id="inputName"
+                name="studentName"
+                class="form-control"
+                required
+                maxlength="30"
+                autocomplete="name"
+                placeholder="例如：陳小華"
+                aria-describedby="hintInputName"
+                aria-invalid="false"
+                data-error="errInputName"
+              />
+              <div id="errInputName" class="error-msg">
+                <span role="img" aria-label="錯誤">⚠</span> 請填寫姓名或鏢師代號。
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary btn-checkin-submit" id="btnStartJourney">
+              完成報到，進入見習練功坊 ➔
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 階段 ②：見習練功坊（五館四圖表鷹架） ==================== -->
+    <section id="viewNovice" class="stage-view hidden" aria-label="見習練功坊">
+      <nav id="noviceTrackTabs" class="track-tabs" role="tablist" aria-label="見習練功坊五館選單"></nav>
+
+      <div class="novice-hud">
+        <div class="novice-hud-left">
+          <h2 class="novice-track-title" id="noviceTrackTitle">順序館・故宮工藝與歷史演變</h2>
+          <span class="hud-badge hud-round" id="noviceRoundBadge">題號：1 / 10</span>
+        </div>
+        <div class="novice-progress-dots" id="noviceProgressDots" aria-label="本館十題進度"></div>
+        <div class="novice-hud-right">
+          <span class="hud-badge hud-score" id="noviceScoreBadge">分數：0 分</span>
+        </div>
+      </div>
+
+      <div id="noviceToast" class="novice-toast" aria-live="polite"></div>
+
+      <div class="novice-workspace">
+        <!-- 左側：擬真《鏢行天下》桌遊情報卡（單圖／雙圖並排／SVG 圖表） -->
+        <div id="noviceCardPane" class="novice-card-pane">
+          <article class="boardgame-card">
+            <div class="card-header-row">
+              <div class="card-cat-seal seal-copper" aria-label="文物類別">銅</div>
+              <div class="card-title-group">
+                <h3 class="card-title">文物載入中…</h3>
+                <p class="card-subtitle"></p>
+              </div>
+            </div>
+            <div id="noviceMediaSlot" class="card-photo-frame">
+              <span class="card-zoom-pill">🔍 放大鑑賞</span>
+            </div>
+            <div class="card-desc-box"></div>
+          </article>
+        </div>
+
+        <!-- 右側：四大圖表鷹架作答區（順序／階層／表格／統計） -->
+        <div id="noviceTreePane" class="novice-tree-pane">
+          <div class="novice-tree-box">
+            <div id="novicePromptHint" class="tree-header-hint">請依左側情報卡說明，完成右側結構圖表勾選：</div>
+            <div id="noviceScaffoldBody" class="novice-scaffold-body">
+              <!-- 動態由 app.js 依 scaffoldType 切換 sequence / hierarchy / table / chart -->
+            </div>
+            <div class="tree-footer">
+              <button type="button" class="btn-primary btn-novice-confirm" id="btnNoviceConfirm">確定</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="noviceCompleteBanner" class="novice-complete-banner hidden" aria-live="polite">
+        <div class="complete-banner-inner">
+          <div class="complete-seal" aria-hidden="true">過關</div>
+          <div class="complete-copy">
+            <h2>見習練功坊圓滿結訓！</h2>
+            <p class="novice-complete-summary">你已完成四大圖表練功館挑戰，準備好接下正式走鏢委託了嗎？</p>
+          </div>
+          <button type="button" class="btn-seal btn-go-mission" id="btnGoMissionFromNovice">
+            前往階段 ③：正式走鏢試煉 ➔
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 階段 ③：正式走鏢試煉 ==================== -->
+    <section id="viewMission" class="stage-view hidden" aria-label="正式走鏢試煉">
+      <div class="mission-selector-bar">
+        <div class="mission-pills" id="missionPills"></div>
+        <span class="mission-progress-text" id="missionProgressText">已完成 0 / 4 項委託</span>
+      </div>
+
+      <div class="workspace-split">
+        <div class="pane" id="missionLeftPane"></div>
+        <div class="pane" id="missionRightPane"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 原生彈窗 1：文物高清放大鑑賞 ==================== -->
+  <dialog
+    id="artifactZoomDialog"
+    class="native-dialog zoom-dialog"
+    closedby="any"
+    aria-labelledby="zoomDialogTitle"
+  >
+    <div class="dialog-header">
+      <h1 id="zoomDialogTitle" class="dialog-title">文物高清鑑賞</h1>
+      <button
+        type="button"
+        class="dialog-close"
+        id="btnCloseZoomDialog"
+        aria-label="關閉文物高清鑑賞視窗"
+      >✕</button>
+    </div>
+    <div class="dialog-body zoom-dialog-body">
+      <div id="zoomDialogMedia" class="zoom-dialog-media"></div>
+      <div id="zoomDialogNote" class="zoom-dialog-note"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 原生彈窗 2：研究員與教師身分驗證 ==================== -->
+  <dialog
+    id="researcherAuthDialog"
+    class="native-dialog researcher-auth-dialog"
+    closedby="any"
+    aria-labelledby="researcherAuthTitle"
+  >
+    <div class="dialog-header">
+      <h1 id="researcherAuthTitle" class="dialog-title">研究員／教師身分驗證</h1>
+      <button
+        type="button"
+        class="dialog-close"
+        id="btnCloseResearcherAuth"
+        aria-label="關閉驗證視窗"
+      >✕</button>
+    </div>
+    <form id="formResearcherAuth" class="dialog-body researcher-auth-body" autocomplete="off">
+      <p class="researcher-desc">
+        請輸入研究員密碼以進入後台設定。驗證狀態僅保留於目前瀏覽器分頁，關閉分頁後將自動重新上鎖。
+      </p>
+      <div class="form-group">
+        <label for="inputResearcherPass">後台密碼</label>
+        <input
+          type="password"
+          id="inputResearcherPass"
+          class="form-control"
+          autocomplete="off"
+          placeholder="請輸入研究員密碼"
+          required
+        />
+      </div>
+      <p id="researcherAuthError" class="auth-error-text hidden" role="alert" aria-live="polite"></p>
+      <div class="researcher-actions-row">
+        <button type="button" class="btn-outline-sm" id="btnCancelResearcherAuth">取消</button>
+        <button type="submit" class="btn-primary" id="btnSubmitResearcherAuth">驗證並進入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ==================== 原生彈窗 3：研究員與教師測試設定 ==================== -->
+  <dialog
+    id="researcherDialog"
+    class="native-dialog researcher-dialog"
+    closedby="any"
+    aria-labelledby="researcherDialogTitle"
+  >
+    <div class="dialog-header">
+      <h1 id="researcherDialogTitle" class="dialog-title">研究員與教師設定</h1>
+      <div class="dialog-header-actions">
+        <button type="button" class="btn-outline-sm" id="btnLockResearcherDialog">🔒 立即鎖定</button>
+        <button
+          type="button"
+          class="dialog-close"
+          id="btnCloseResearcherDialog"
+          aria-label="關閉研究員設定視窗"
+        >✕</button>
+      </div>
+    </div>
+
+    <div class="dialog-body researcher-dialog-body">
+      <!-- 1. 實驗組別切換 -->
+      <section class="researcher-section" aria-labelledby="secConditionHeading">
+        <h2 id="secConditionHeading" class="researcher-sec-title">實驗組別切換</h2>
+        <div class="condition-row">
+          <div class="condition-toggle">
+            <button type="button" class="cond-btn active-exp" id="btnExpMode">實驗組 (AI阿福)</button>
+            <button type="button" class="cond-btn" id="btnCtrlMode">對照組 (靜態詳解)</button>
+          </div>
+          <span class="condition-status-text" id="conditionStatusText">目前組別：實驗組 (AI阿福)</span>
+        </div>
+      </section>
+
+      <!-- 2. 生成式 AI 引擎設定 -->
+      <section class="researcher-section" aria-labelledby="secAiHeading">
+        <h2 id="secAiHeading" class="researcher-sec-title">生成式 AI 引擎設定</h2>
+        <p class="researcher-desc">
+          系統預設內建三維規準模擬引擎，無須金鑰即可進行完整對話。如需啟用外部 LLM，金鑰僅暫存於本次分頁工作階段（關閉分頁即自動清除，不寫入硬碟），請勿於共用電腦留存未關閉分頁。
+        </p>
+        <div class="researcher-form-grid">
+          <div class="form-group">
+            <label for="selectApiProvider">AI 服務模式</label>
+            <select id="selectApiProvider" class="form-control">
+              <option value="none">內建三維規準模擬引擎（無需 API Key）</option>
+              <option value="gemini">Google Gemini API（gemini-2.5-flash）</option>
+              <option value="openai">OpenAI API（gpt-4o-mini）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inputApiKey">API Key（選擇外部引擎時填寫）</label>
+            <input type="password" id="inputApiKey" class="form-control" autocomplete="off" placeholder="sk-... 或 AIza..." />
+          </div>
+        </div>
+        <div class="researcher-actions-row">
+          <button type="button" class="btn-outline-sm" id="btnClearApiConfig">清除金鑰</button>
+          <button type="button" class="btn-primary" id="btnSaveApiConfig">儲存 AI 設定</button>
+        </div>
+      </section>
+
+      <!-- 3. 教師／研究員快速跳關測試 -->
+      <section class="researcher-section" aria-labelledby="secJumpHeading">
+        <h2 id="secJumpHeading" class="researcher-sec-title">快速跳關與進度重置（Demo / 測試用）</h2>
+        <div class="quick-jump-grid">
+          <button type="button" class="btn-outline-sm" id="btnJumpCheckin">跳至 ① 報到頁</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpTrackSequence">跳至順序館</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpTrackHierarchy">跳至階層館</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpTrackTable">跳至表格館</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpTrackChart">跳至統計館</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpTrackScience">跳至科普挑戰館</button>
+          <button type="button" class="btn-outline-sm btn-jade-outline" id="btnUnlockAllTracks">一鍵完成四館解鎖走鏢</button>
+          <button type="button" class="btn-outline-sm" id="btnJumpMission">跳至 ③ 正式走鏢試煉</button>
+          <button type="button" class="btn-outline-sm btn-danger-outline" id="btnResetProgress">重置進度</button>
+        </div>
+      </section>
+
+      <!-- 4. 學習歷程微行為紀錄 -->
+      <section class="researcher-section" aria-labelledby="secLogHeading">
+        <div class="log-header-row">
+          <h2 id="secLogHeading" class="researcher-sec-title">
+            學習歷程微行為紀錄
+            <span class="log-count-badge" id="logCountBadge">0 筆事件</span>
+          </h2>
+          <div class="researcher-actions-row">
+            <button type="button" class="btn-jade" id="btnExportCsv">一鍵匯出 CSV</button>
+            <button type="button" class="btn-outline-sm btn-danger-outline" id="btnClearLogs">清空紀錄</button>
+          </div>
+        </div>
+        <div class="log-table-wrap" tabindex="0" role="region" aria-labelledby="secLogHeading">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th scope="col">時間</th>
+                <th scope="col">班座</th>
+                <th scope="col">組別</th>
+                <th scope="col">館別／題號</th>
+                <th scope="col">行為編碼</th>
+                <th scope="col">詳細內容</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="data-novice-core1.js"></script>
+  <script src="data-novice-core2.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
