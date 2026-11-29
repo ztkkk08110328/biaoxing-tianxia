@@ -56,6 +56,19 @@
 
     <div class="top-controls">
       <span class="user-pill" id="userStatusPill">尚未報到</span>
+      <button
+        type="button"
+        class="btn-top-action"
+        id="btnToggleSound"
+        aria-pressed="true"
+        title="切換古風互動音效"
+      >🔊 音效開</button>
+      <button
+        type="button"
+        class="btn-top-action hidden"
+        id="btnOpenRestartDialog"
+        title="重新挑戰或切換作答學生"
+      >↻ 重新挑戰</button>
       <button type="button" class="btn-researcher-gear" id="btnOpenResearcherDialog">⚙ 研究員設定</button>
     </div>
   </header>
@@ -154,6 +167,7 @@
         <div class="novice-progress-dots" id="noviceProgressDots" aria-label="本館十題進度"></div>
         <div class="novice-hud-right">
           <span class="hud-badge hud-score" id="noviceScoreBadge">分數：0 分</span>
+          <button type="button" class="btn-hud-restart" id="btnRestartTrack" title="重新練習目前這一館">↻ 重練本館</button>
         </div>
       </div>
 
@@ -238,6 +252,56 @@
     <div class="dialog-body zoom-dialog-body">
       <div id="zoomDialogMedia" class="zoom-dialog-media"></div>
       <div id="zoomDialogNote" class="zoom-dialog-note"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 原生彈窗：學生重新挑戰確認 ==================== -->
+  <dialog
+    id="studentRestartDialog"
+    class="native-dialog student-restart-dialog"
+    closedby="any"
+    aria-labelledby="studentRestartTitle"
+  >
+    <div class="dialog-header">
+      <h1 id="studentRestartTitle" class="dialog-title">重新挑戰確認</h1>
+      <button
+        type="button"
+        class="dialog-close"
+        id="btnCloseRestartDialog"
+        aria-label="關閉重新挑戰視窗"
+      >✕</button>
+    </div>
+    <div class="dialog-body student-restart-body">
+      <!-- 模式 A：單館重練 -->
+      <div id="restartTrackModePanel" class="restart-panel hidden">
+        <p class="researcher-desc">
+          確定要重練「<strong id="restartTrackNameLabel">本館</strong>」的 10 題嗎？本館分數與作答將會歸零，<strong>其他已過關的館別進度不受影響</strong>，系統也會保留原有學習紀錄。
+        </p>
+        <div class="researcher-actions-row">
+          <button type="button" class="btn-outline-sm" id="btnCancelRestartTrack">先不要</button>
+          <button type="button" class="btn-seal" id="btnConfirmRestartTrack">↻ 確認重練本館</button>
+        </div>
+      </div>
+
+      <!-- 模式 B：全部重新挑戰 -->
+      <div id="restartFullModePanel" class="restart-panel hidden">
+        <p class="researcher-desc">
+          請選擇重新挑戰的方式（重置後可再次從頭作答，後台學習歷程紀錄會完整保留，不會遺失）：
+        </p>
+        <div class="restart-options-stack">
+          <button type="button" class="restart-option-card" id="btnRestartKeepUser">
+            <span class="restart-option-title">↻ 保留目前身分，從頭重新挑戰</span>
+            <span class="restart-option-desc">維持目前班級、座號與姓名，重置練功坊與走鏢試煉進度，直接回到階段 ②。</span>
+          </button>
+          <button type="button" class="restart-option-card is-switch" id="btnRestartSwitchUser">
+            <span class="restart-option-title">👤 換人作答／重新報到</span>
+            <span class="restart-option-desc">清除畫面上的學生姓名與作答進度，回到階段 ① 讓下一位同學重新報到。</span>
+          </button>
+        </div>
+        <div class="researcher-actions-row">
+          <button type="button" class="btn-outline-sm" id="btnCancelRestartFull">取消</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

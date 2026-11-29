@@ -5,7 +5,8 @@
     USER: "btx_user_v1",
     PROGRESS_V3: "btx_progress_v3",
     LOGS: "btx_logs_v1",
-    API_CONFIG: "btx_api_config_v1"
+    API_CONFIG: "btx_api_config_v1",
+    SOUND_ENABLED: "btx_sound_enabled_v1"
   };
 
   const RESEARCHER_AUTH = {
@@ -15,6 +16,149 @@
     SESSION_KEY: "btx_researcher_unlocked_v1",
     LOCKOUT_KEY: "btx_researcher_auth_lock_v1"
   };
+
+  /**
+   * Procedural ancient-Chinese pentatonic audio synthesizer using Web Audio API.
+   * Zero external files or licensing constraints; AudioContext is created lazily on user gesture.
+   */
+  const SoundFX = (() => {
+    let enabled = true;
+    let audioCtx = null;
+
+    function loadPreference() {
+      try {
+        enabled = localStorage.getItem(STORAGE_KEYS.SOUND_ENABLED) !== "0";
+      } catch (_err) {
+        enabled = true;
+      }
+    }
+
+    function syncButtonUi() {
+      const btn = document.getElementById("btnToggleSound");
+      if (!btn) return;
+      btn.textContent = enabled ? "🔊 音效開" : "🔇 靜音";
+      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      btn.classList.toggle("is-muted", !enabled);
+    }
+
+    function setEnabled(next) {
+      enabled = Boolean(next);
+      try {
+        localStorage.setItem(STORAGE_KEYS.SOUND_ENABLED, enabled ? "1" : "0");
+      } catch (_err) {
+        // Ignore storage write errors
+      }
+      syncButtonUi();
+      if (enabled) {
+        play("tap");
+      }
+    }
+
+    function toggle() {
+      setEnabled(!enabled);
+    }
+
+    function getContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioCtx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function scheduleTone(ctx, master, opts) {
+      const { freq, endFreq, type = "triangle", startOffset = 0, duration = 0.2, peakGain = 0.2 } = opts;
+      const start = ctx.currentTime + startOffset;
+      const end = start + duration;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), end);
+      }
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(peakGain, start + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(env);
+      env.connect(master);
+      osc.start(start);
+      osc.stop(end + 0.015);
+    }
+
+    function scheduleNoise(ctx, master, { freq = 650, startOffset = 0, duration = 0.045, peakGain = 0.07 }) {
+      const frameCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+      const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / frameCount);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = freq;
+      filter.Q.value = 1.6;
+      const env = ctx.createGain();
+      const start = ctx.currentTime + startOffset;
+      env.gain.setValueAtTime(peakGain, start);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      src.connect(filter);
+      filter.connect(env);
+      env.connect(master);
+      src.start(start);
+    }
+
+    function play(kind) {
+      if (!enabled) return;
+      try {
+        const ctx = getContext();
+        if (!ctx) return;
+        const master = ctx.createGain();
+        master.gain.value = 0.35;
+        master.connect(ctx.destination);
+
+        if (kind === "tap") {
+          scheduleTone(ctx, master, { freq: 720, endFreq: 540, type: "triangle", duration: 0.055, peakGain: 0.16 });
+        } else if (kind === "seal") {
+          scheduleTone(ctx, master, { freq: 165, endFreq: 78, type: "sine", duration: 0.14, peakGain: 0.28 });
+          scheduleNoise(ctx, master, { freq: 650, duration: 0.045, peakGain: 0.08 });
+        } else if (kind === "correct") {
+          [
+            { freq: 523.25, offset: 0 },
+            { freq: 783.99, offset: 0.09 }
+          ].forEach(({ freq, offset }) => {
+            scheduleTone(ctx, master, { freq, type: "triangle", startOffset: offset, duration: 0.36, peakGain: 0.22 });
+            scheduleTone(ctx, master, { freq: freq * 2, type: "sine", startOffset: offset, duration: 0.22, peakGain: 0.07 });
+          });
+        } else if (kind === "wrong") {
+          scheduleTone(ctx, master, { freq: 220, endFreq: 196, type: "triangle", startOffset: 0, duration: 0.14, peakGain: 0.18 });
+          scheduleTone(ctx, master, { freq: 165, endFreq: 140, type: "sine", startOffset: 0.11, duration: 0.18, peakGain: 0.2 });
+        } else if (kind === "fanfare") {
+          const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+          notes.forEach((freq, idx) => {
+            scheduleTone(ctx, master, { freq, type: "triangle", startOffset: idx * 0.072, duration: 0.42, peakGain: 0.2 });
+            scheduleTone(ctx, master, { freq: freq * 2, type: "sine", startOffset: idx * 0.072, duration: 0.25, peakGain: 0.055 });
+          });
+          scheduleTone(ctx, master, { freq: 2093, type: "sine", startOffset: 0.36, duration: 0.72, peakGain: 0.09 });
+        }
+      } catch (_err) {
+        // Ignore audio errors on restricted environments
+      }
+    }
+
+    return {
+      loadPreference,
+      syncButtonUi,
+      setEnabled,
+      toggle,
+      play
+    };
+  })();
 
   const CATEGORY_SEAL_MAP = {
     "銅": "seal-copper",
@@ -300,6 +444,10 @@
 
   function replaceImageWithSvgFallback(imgEl) {
     if (!imgEl || !imgEl.isConnected) return;
+    const rawSrc = imgEl.getAttribute("src");
+    if (rawSrc) {
+      console.warn("[Biaoxing] 圖片載入失敗，已切換備用向量圖示:", rawSrc);
+    }
     const artId = imgEl.dataset.fallbackId;
     const visuals = window.PLATFORM_DATA.artifactVisuals || {};
     const svgHtml = visuals[artId];
@@ -569,6 +717,11 @@
     pillEl.textContent = state.checkedIn
       ? `${state.user.className}班 ${state.user.seatNo}號 ${state.user.name}`
       : "尚未報到";
+
+    const restartTopBtn = document.getElementById("btnOpenRestartDialog");
+    if (restartTopBtn) {
+      restartTopBtn.classList.toggle("hidden", !state.checkedIn);
+    }
 
     const mandatoryCounts = getMandatoryCounts();
     document.getElementById("stageBadgeNovice").textContent = `${mandatoryCounts.done}/${mandatoryCounts.total}`;
@@ -883,6 +1036,7 @@
       btn.addEventListener("click", () => {
         const nextTrackId = btn.dataset.trackId;
         if (!nextTrackId || nextTrackId === state.novice.activeTrackId) return;
+        SoundFX.play("tap");
         const nextTrack = getTrackDef(nextTrackId);
         state.novice.activeTrackId = nextTrackId;
         state.noviceToast = { type: "", message: "" };
@@ -956,6 +1110,7 @@
 
     dotsEl.querySelectorAll("[data-novice-dot]").forEach((dot) => {
       dot.addEventListener("click", () => {
+        SoundFX.play("tap");
         trackState.currentIndex = Number(dot.dataset.noviceDot);
         state.noviceToast = { type: "", message: "" };
         saveProgress();
@@ -1027,6 +1182,7 @@
 
     scaffoldBodyEl.querySelectorAll('input[type="radio"]').forEach((radio) => {
       radio.addEventListener("change", () => {
+        SoundFX.play("tap");
         const dimIdx = Number(radio.name.replace("novice_dim_", ""));
         rState.selections[dimIdx] = radio.value;
         if (rState.dimResults) {
@@ -1081,6 +1237,7 @@
     });
 
     if (missingDims.length > 0) {
+      SoundFX.play("wrong");
       state.noviceToast = {
         type: "is-info",
         message: `請先完成全部項目的勾選再按確定（尚未勾選：${missingDims.join("、")}）。`
@@ -1126,6 +1283,7 @@
 
       const allTrackPassed = items.every((it) => getNoviceRoundState(trackId, it.roundId).passed);
       if (allTrackPassed) {
+        SoundFX.play("fanfare");
         if (!trackState.completed) {
           trackState.completed = true;
           logEvent(
@@ -1170,6 +1328,7 @@
           };
         }
       } else {
+        SoundFX.play("correct");
         let nextIdx = items.findIndex((it, i) => i > idx && !getNoviceRoundState(trackId, it.roundId).passed);
         if (nextIdx === -1) {
           nextIdx = items.findIndex((it) => !getNoviceRoundState(trackId, it.roundId).passed);
@@ -1184,6 +1343,7 @@
         };
       }
     } else {
+      SoundFX.play("wrong");
       const wrongNames = wrongDims.map((dIdx) => item.dimensions[dIdx].dimName).join("、");
       state.noviceToast = {
         type: "is-wrong",
@@ -1375,6 +1535,7 @@
         const chosen = btn.dataset.chooseSchema;
         mState.selectedSchema = chosen;
         mState.schemaVerified = chosen === mission.targetSchema;
+        SoundFX.play(mState.schemaVerified ? "correct" : "wrong");
         logEvent("VOL1_PALACE", mission.id, "HEART_SELECT_SCHEMA", `選擇結構：${chosen}`, mState.schemaVerified);
         saveProgress();
         renderMissionView();
@@ -1394,12 +1555,17 @@
       const btnNext = rightPane.querySelector("#btnNextMission");
       if (btnNext) {
         btnNext.addEventListener("click", () => {
+          SoundFX.play("tap");
           state.activeMissionId = btnNext.dataset.nextMission;
           state.hoveredArtifactId = null;
           logEvent("VOL1_PALACE", state.activeMissionId, "SELECT_MISSION", `前往下一趟走鏢：${state.activeMissionId}`);
           saveProgress();
           renderMissionView();
         });
+      }
+      const btnRestartMissionAll = rightPane.querySelector("#btnRestartFromMissionComplete");
+      if (btnRestartMissionAll) {
+        btnRestartMissionAll.addEventListener("click", () => openStudentRestartDialog("full"));
       }
     }
   }
@@ -1618,6 +1784,7 @@
 
         mState.constructionAttempted = true;
         mState.constructionVerified = ok;
+        SoundFX.play(ok ? "correct" : "wrong");
         logEvent("VOL1_PALACE", mission.id, "HEART_VERIFY_DIAGRAM", "驗證圖表建構", ok);
         saveProgress();
         renderMissionView();
@@ -1651,6 +1818,9 @@
         <div class="feedback-strip feedback-ok" style="margin-top:12px;">
           <strong>🎉 第一階段 4 趟走鏢全部完成！</strong>
           <div style="margin-top:4px;">你已成功運用順序、階層、表格與統計四種圖表結構完成全部故宮走鏢試煉，表現非常出色！</div>
+          <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+            <button type="button" class="btn-outline-sm" id="btnRestartFromMissionComplete">↻ 重新挑戰全部試煉</button>
+          </div>
         </div>
       `;
     }
@@ -1785,6 +1955,7 @@
           mState.agentResolved = true;
           mState.completed = true;
         }
+        SoundFX.play(evalRes.allPass ? "fanfare" : "wrong");
 
         logEvent(
           "VOL1_PALACE",
@@ -1806,6 +1977,7 @@
       btn.addEventListener("click", () => {
         mState.controlReadStatic = true;
         mState.completed = true;
+        SoundFX.play("fanfare");
         logEvent("VOL1_PALACE", mission.id, "CONTROL_COMPLETE_STATIC", "對照組確認閱讀靜態解析", true);
         saveProgress();
         renderTopBar();
@@ -1836,6 +2008,7 @@
   function openArtifactZoomDialog(art) {
     const dialog = document.getElementById("artifactZoomDialog");
     if (!dialog) return;
+    SoundFX.play("seal");
 
     const artId = art.id || art.artifactId;
     const catalog = (window.PLATFORM_DATA.artifactsCatalog || {})[artId] || {};
@@ -2123,6 +2296,109 @@
     dialog.showModal();
   }
 
+  function openStudentRestartDialog(mode) {
+    const dialog = document.getElementById("studentRestartDialog");
+    const trackPanel = document.getElementById("restartTrackModePanel");
+    const fullPanel = document.getElementById("restartFullModePanel");
+    const trackLabelEl = document.getElementById("restartTrackNameLabel");
+    if (!dialog || !trackPanel || !fullPanel) return;
+
+    SoundFX.play("tap");
+    const isTrackMode = mode === "track";
+    trackPanel.classList.toggle("hidden", !isTrackMode);
+    fullPanel.classList.toggle("hidden", isTrackMode);
+
+    if (isTrackMode && trackLabelEl) {
+      const activeTrack = getTrackDef(state.novice.activeTrackId || "sequence");
+      trackLabelEl.textContent = activeTrack ? activeTrack.label : "本館";
+    }
+
+    dialog.showModal();
+  }
+
+  function handleRestartCurrentTrack() {
+    const trackId = state.novice.activeTrackId || "sequence";
+    const trackDef = getTrackDef(trackId);
+    const trackLabel = trackDef ? trackDef.label : trackId;
+
+    if (!state.novice.tracks || typeof state.novice.tracks !== "object") {
+      state.novice.tracks = {};
+    }
+    state.novice.tracks[trackId] = createDefaultTrackState();
+    state.novice.mandatoryCompleted = checkMandatoryTracksCompleted();
+    state.noviceToast = {
+      type: "is-info",
+      message: `已重置「${trackLabel}」，可以從第 1 題重新挑戰！`
+    };
+
+    logEvent(
+      "STAGE2_NOVICE",
+      trackId.toUpperCase(),
+      "STUDENT_RESTART_TRACK",
+      `學生重練本館：${trackLabel}（保留既有學習歷程紀錄）`,
+      "",
+      { trackId }
+    );
+    SoundFX.play("seal");
+    saveProgress();
+    const dialog = document.getElementById("studentRestartDialog");
+    if (dialog && dialog.open) dialog.close();
+    renderAll();
+  }
+
+  function handleRestartAll(switchUser) {
+    const prevUserDesc = state.checkedIn
+      ? `${state.user.className}班 ${state.user.seatNo}號 ${state.user.name}`
+      : "未報到";
+    logEvent(
+      "SYSTEM",
+      "RESTART",
+      switchUser ? "STUDENT_SWITCH_USER" : "STUDENT_RESTART_ALL",
+      switchUser
+        ? `換人作答／重新報到（前一位：${prevUserDesc}；保留學習歷程紀錄）`
+        : `保留身分重新挑戰全部關卡（${prevUserDesc}；保留學習歷程紀錄）`
+    );
+
+    state.novice = createDefaultNoviceState();
+    state.missionUnlocked = false;
+    state.activeMissionId = "P1";
+    state.palaceState = {};
+    state.hoveredArtifactId = null;
+
+    if (switchUser) {
+      state.checkedIn = false;
+      state.user = { className: "", seatNo: "", name: "" };
+      state.activeStage = "checkin";
+      state.noviceToast = { type: "", message: "" };
+      try {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+      } catch (_err) {
+        // Ignore storage cleanup errors
+      }
+      ["inputClass", "inputSeat", "inputName"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = "";
+        delete el.dataset.touched;
+        el.setAttribute("aria-invalid", "false");
+        const errEl = document.getElementById(el.dataset.error || "");
+        if (errEl) errEl.style.display = "none";
+      });
+    } else {
+      state.activeStage = "novice";
+      state.noviceToast = {
+        type: "is-info",
+        message: "已重置全部練習與走鏢試煉進度，可以從頭開始挑戰！"
+      };
+    }
+
+    SoundFX.play("seal");
+    saveProgress();
+    const dialog = document.getElementById("studentRestartDialog");
+    if (dialog && dialog.open) dialog.close();
+    renderAll();
+  }
+
   function openResearcherDialog() {
     if (isResearcherUnlocked()) {
       showResearcherDialogContent();
@@ -2198,12 +2474,17 @@
         true,
         { trackId: state.novice.activeTrackId }
       );
+      SoundFX.play("seal");
       saveProgress();
       renderAll();
     });
 
     // Stage ② Novice confirm, zoom & mission transition
     document.getElementById("btnNoviceConfirm").addEventListener("click", handleNoviceConfirm);
+    const btnRestartTrack = document.getElementById("btnRestartTrack");
+    if (btnRestartTrack) {
+      btnRestartTrack.addEventListener("click", () => openStudentRestartDialog("track"));
+    }
 
     const noviceMediaSlot = document.getElementById("noviceMediaSlot");
     if (noviceMediaSlot) {
@@ -2236,11 +2517,31 @@
 
     // Dialogs & Light-dismiss fallback
     const zoomDialog = document.getElementById("artifactZoomDialog");
+    const studentRestartDialog = document.getElementById("studentRestartDialog");
     const researcherAuthDialog = document.getElementById("researcherAuthDialog");
     const researcherDialog = document.getElementById("researcherDialog");
     setupDialogLightDismiss(zoomDialog);
+    setupDialogLightDismiss(studentRestartDialog);
     setupDialogLightDismiss(researcherAuthDialog);
     setupDialogLightDismiss(researcherDialog);
+
+    const btnToggleSound = document.getElementById("btnToggleSound");
+    if (btnToggleSound) {
+      btnToggleSound.addEventListener("click", () => SoundFX.toggle());
+    }
+    const btnOpenRestart = document.getElementById("btnOpenRestartDialog");
+    if (btnOpenRestart) {
+      btnOpenRestart.addEventListener("click", () => openStudentRestartDialog("full"));
+    }
+    if (studentRestartDialog) {
+      const closeRestart = () => studentRestartDialog.close();
+      document.getElementById("btnCloseRestartDialog").addEventListener("click", closeRestart);
+      document.getElementById("btnCancelRestartTrack").addEventListener("click", closeRestart);
+      document.getElementById("btnCancelRestartFull").addEventListener("click", closeRestart);
+      document.getElementById("btnConfirmRestartTrack").addEventListener("click", handleRestartCurrentTrack);
+      document.getElementById("btnRestartKeepUser").addEventListener("click", () => handleRestartAll(false));
+      document.getElementById("btnRestartSwitchUser").addEventListener("click", () => handleRestartAll(true));
+    }
 
     document.getElementById("btnCloseZoomDialog").addEventListener("click", () => zoomDialog.close());
     document.getElementById("btnOpenResearcherDialog").addEventListener("click", openResearcherDialog);
@@ -2507,6 +2808,8 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    SoundFX.loadPreference();
+    SoundFX.syncButtonUi();
     loadPersistedState();
     bindGlobalEvents();
     renderAll();

@@ -272,6 +272,31 @@ summary:focus-visible,
   border-color: var(--border-strong);
 }
 
+.btn-top-action {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-top-action:hover {
+  background: var(--porcelain-blue-light);
+  border-color: var(--porcelain-blue);
+  color: var(--porcelain-blue);
+}
+
+.btn-top-action.is-muted {
+  background: var(--bg-ink-soft);
+  color: var(--ink-muted);
+  border-color: var(--border-color);
+}
+
 /* ================= Main Container & Buttons ================= */
 .main-container {
   max-width: 1380px;
@@ -676,6 +701,32 @@ summary:focus-visible,
   background: var(--amber-signal-light);
   color: #92400E;
   border: 1px solid #F3D185;
+}
+
+.novice-hud-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-hud-restart {
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-hud-restart:hover {
+  background: var(--porcelain-blue-light);
+  border-color: var(--porcelain-blue);
+  color: var(--porcelain-blue);
 }
 
 .novice-progress-dots {
@@ -2293,6 +2344,65 @@ dialog::backdrop {
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.5;
+}
+
+.student-restart-dialog {
+  width: min(92dvw, 500px);
+}
+
+.student-restart-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.restart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.restart-options-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.restart-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.restart-option-card:hover {
+  background: var(--porcelain-blue-light);
+  border-color: var(--porcelain-blue);
+}
+
+.restart-option-card.is-switch:hover {
+  background: var(--seal-red-light);
+  border-color: var(--seal-red);
+}
+
+.restart-option-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.restart-option-desc {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
 }
 
 .dialog-title {
